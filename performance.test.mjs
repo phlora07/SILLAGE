@@ -49,3 +49,31 @@ assert.equal(low, 1.35);
 for (let i = 0; i < 160; i++) budget.sample((now += 16));
 assert.equal(ratio, initial);
 console.log("505 matrices OK. Fixed quality OK", initial, low, ratio);
+// Confirm a single draw at rest, including the no-multi-draw path.
+for(const shell of [plain,packed]){
+  const root=shell.intact.parent
+  const meshCount=()=>{
+    let n=0
+    root.traverseVisible(o=>{if(o.isMesh)n++})
+    return n
+  }
+  assert.equal(meshCount(),1)
+  assert.equal(shell.intact.geometry.index.count,plain.pieces.reduce((n,{obj})=>n+obj.geometry.index.count,0))
+  const pos=shell.intact.geometry.attributes.position
+  let offset=0
+  const a=new T.Vector3(), b=new T.Vector3()
+  for(const {obj} of plain.pieces){
+    const src=obj.geometry.attributes.position
+    for(let i=0;i<src.count;i++){
+      a.fromBufferAttribute(src,i).applyMatrix4(obj.matrixWorld)
+      b.fromBufferAttribute(pos,offset++)
+      assert.ok(a.distanceTo(b)<1e-6)
+    }
+  }
+  shell.set(.4,0)
+  assert.equal(meshCount(),shell.batch?1:101)
+  assert.equal(shell.intact.visible,false)
+  shell.set(0,0)
+  assert.equal(meshCount(),1)
+  console.log(offset,"vertices match, restored in one mesh")
+}

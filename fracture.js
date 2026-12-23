@@ -1,3 +1,4 @@
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
 // Intersect a convex polygon with a half-plane. The same bisectors define
 // adjacent fragments, so the two sides always share their resting edges.
@@ -212,7 +213,21 @@ export function fracture(root, material, heights, small, batchEnabled = false) {
     new T.LineBasicMaterial({ color: 0xc9e3ec }),
   );
   root.add(fractures);
-  // One geometry upload. Each shard retains its own transform and bounds.
+  // Bake the identical triangles, normals and UVs into bottle space at rest.
+  // This avoids per-vertex transform texture lookups and works without multi-draw.
+  const intact = new T.Mesh(
+    mergeGeometries(
+      pieces.map(({ obj, home }) => {
+        obj.parent.updateMatrix();
+        return obj.geometry
+          .clone()
+          .translate(home.x, home.y, home.z)
+          .applyMatrix4(obj.parent.matrix);
+      }),
+    ),
+    material,
+  );
+  root.add(intact);
   let batch;
   if (batchEnabled) {
     const vertices = pieces.reduce(
@@ -244,7 +259,10 @@ export function fracture(root, material, heights, small, batchEnabled = false) {
     fractures.visible = progress > 0;
     if (previous === amount) return;
     previous = amount;
+    intact.visible = amount === 0;
+    if (batch) batch.visible = !intact.visible;
     for (const { obj, home, path, spin, lag, frame, slot } of pieces) {
+      if (!batch) obj.visible = !intact.visible;
       const u = Math.max(0, (amount - lag) / (1 - lag));
       obj.position.copy(home).addScaledVector(path, u);
       obj.rotation.set(spin.x * u, spin.y * u, spin.z * u);
@@ -258,5 +276,5 @@ export function fracture(root, material, heights, small, batchEnabled = false) {
     }
   }
   set(0, 0);
-  return { set, pieces, batch };
+  return { set, pieces, batch, intact };
 }

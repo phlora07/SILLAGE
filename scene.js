@@ -1,3 +1,4 @@
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { frameBudget } from "./performance.js";
 import { fracture } from "./fracture";
 import * as T from "three";
@@ -338,6 +339,25 @@ export function film(el) {
     const crest = mesh(face, gold, 0, 1.927, 0, cap);
     crest.rotation.x = -Math.PI / 2;
     crest.scale.set(0.52, 0.52, 0.45);
+    // Keep independently moving pieces separate. Fuse only rigid siblings.
+    for (const group of [cap, nozzle, pump]) {
+      const parts = group.children.filter(
+        (o) =>
+          o.isMesh && o.material === gold && !o.children.length && o !== pump,
+      );
+      if (parts.length < 2) continue;
+      const merged = mergeGeometries(
+        parts.map((o) => {
+          o.updateMatrix();
+          return o.geometry.applyMatrix4(o.matrix);
+        }),
+      );
+      group.add(new T.Mesh(merged, gold));
+      for (const o of parts) {
+        group.remove(o);
+        o.geometry.dispose();
+      }
+    }
     draw();
   };
   img.src = "./head.webp";
@@ -492,7 +512,15 @@ gl_FragColor=vec4(.09,.18,.27,alpha*(.27+.54*d*d+l)*(1.-smoothstep(.85,1.,d)));}
   observer.observe(canvas);
   let pending = 0;
   function draw() {
-    if (!pending && !dead && shell) pending = requestAnimationFrame(paint);
+    if (!pending && !dead && shell) {
+      pending = true;
+      // Run after GSAP updates the playhead, in the same display tick.
+      gsap.ticker.add(flush);
+    }
+  }
+  function flush() {
+    gsap.ticker.remove(flush);
+    paint(performance.now());
   }
   function paint(now) {
     pending = 0;
@@ -686,7 +714,7 @@ gl_FragColor=vec4(.09,.18,.27,alpha*(.27+.54*d*d+l)*(1.-smoothstep(.85,1.,d)));}
   return () => {
     dead = true;
     observer.disconnect();
-    cancelAnimationFrame(pending);
+    gsap.ticker.remove(flush);
     budget.dispose();
     shell?.batch?.dispose();
     st.kill();
