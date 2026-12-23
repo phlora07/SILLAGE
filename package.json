@@ -1,18 +1,19 @@
 {
   "name": "sillage",
-  "version": "1.0.0",
+  "version": "2.1.0",
   "description": "SILLAGE — независимый парфюмерный бутик",
   "scripts": {
     "test": "node shop.mjs && node scenes.mjs",
-    "dev": "vite",
-    "build": "vite build --base=./"
+    "dev": "vite --port 3000 --strictPort",
+    "build": "vite build && node pages.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "UNLICENSED",
   "type": "module",
   "dependencies": {
-    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource/prata": "^5.3.1",
     "gsap": "^3.15.1",
     "playwright": "^1.66.1",
     "three": "^0.175.0",
